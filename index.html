@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>让马斯克倾家荡产</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 64 64" role="img">
+              <rect x="8" y="8" width="48" height="48" rx="8"></rect>
+              <path d="M20 42L31 18l13 24M25 34h14"></path>
+            </svg>
+          </div>
+          <div>
+            <h1>让马斯克倾家荡产</h1>
+            <p>INJ Pass 夏季特别活动，500 亿美元看看能不能把马斯克玩到倾家荡产。</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions" aria-label="游戏操作">
+          <button class="icon-button" id="languageButton" type="button" title="Switch language">
+            <span aria-hidden="true">文/A</span>
+            <span id="languageText">中文</span>
+          </button>
+          <button class="icon-button" id="chaosButton" type="button" title="随机投资">
+            <span aria-hidden="true">🎲</span>
+            <span>随机投资</span>
+          </button>
+          <button class="icon-button" id="soundButton" type="button" title="切换音效">
+            <span id="soundIcon" aria-hidden="true">🔊</span>
+            <span id="soundText">音效开</span>
+          </button>
+          <button class="icon-button danger" id="resetButton" type="button" title="重置游戏">
+            <span aria-hidden="true">↺</span>
+            <span id="resetText">重置</span>
+          </button>
+          <div class="market-clock" id="marketClock" aria-live="polite">
+            <span id="marketClockLabel">下次资产刷新</span>
+            <strong id="marketClockCountdown">--:--:--</strong>
+            <span id="marketClockTime">美股收盘 · 东八区</span>
+          </div>
+        </div>
+      </header>
+
+      <section class="fx-ticker" id="fxTicker" aria-live="polite">
+        <span class="fx-ticker-label" id="fxTickerLabel">外币汇率</span>
+        <div class="fx-ticker-window" aria-label="非美元资产汇率">
+          <div class="fx-ticker-track" id="fxTickerTrack"></div>
+        </div>
+      </section>
+
+      <main class="dashboard-grid">
+        <aside class="panel inventory-panel" aria-labelledby="inventoryTitle">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Portfolio</p>
+              <h2 id="inventoryTitle">投资组合</h2>
+            </div>
+            <span class="pill" id="uniqueCount">0 类</span>
+          </div>
+
+          <div class="money-stack">
+            <div class="metric primary">
+              <span id="spentLabel">账户净值</span>
+              <strong id="spentValue">$50,000,000,000</strong>
+            </div>
+            <div class="metric-grid">
+              <div class="metric">
+                <span id="balanceLabel">现金余额</span>
+                <strong id="balanceValue">$50,000,000,000</strong>
+              </div>
+              <div class="metric">
+                <span id="remainingLabel">总盈亏</span>
+                <strong id="remainingPercent">$0</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="progress-wrap" aria-label="收益进度">
+            <div class="progress-label">
+              <span id="progressLabel">收益率</span>
+              <strong id="spentPercent">0%</strong>
+            </div>
+            <div class="progress-track">
+              <div id="progressFill" class="progress-fill"></div>
+            </div>
+          </div>
+
+          <div class="status-card">
+            <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+            <div>
+              <strong id="statusTitle">全服亏钱排名</strong>
+              <p id="statusText">正在计算你把马斯克玩亏的名次。</p>
+            </div>
+          </div>
+
+          <div class="inventory-list" id="inventoryList" aria-live="polite"></div>
+        </aside>
+
+        <section class="market-panel" aria-labelledby="marketTitle">
+          <div class="market-toolbar">
+          <div>
+            <p class="eyebrow">Market</p>
+              <h2 id="marketTitle">全球投资品</h2>
+            </div>
+            <label class="search-box" for="searchInput">
+              <span aria-hidden="true">⌕</span>
+              <input id="searchInput" type="search" placeholder="搜索：游艇、火星、AI、球队..." autocomplete="off" />
+            </label>
+          </div>
+
+          <div class="category-tabs" id="categoryTabs" role="tablist" aria-label="资产分类"></div>
+          <div class="subcategory-tabs" id="subcategoryTabs" role="tablist" aria-label="二级分类"></div>
+
+          <div class="market-meta">
+            <span id="visibleCount">0 个资产</span>
+            <label class="sort-control" for="sortSelect">
+              <span>排序</span>
+              <select id="sortSelect">
+                <option value="featured">精心排列</option>
+                <option value="price-asc">价格从低到高</option>
+                <option value="price-desc">价格从高到低</option>
+                <option value="owned">已购买优先</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="product-grid" id="productGrid"></div>
+        </section>
+
+        <aside class="panel finance-panel" aria-labelledby="financeTitle" hidden>
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Treasury</p>
+              <h2 id="financeTitle">杠杆交易</h2>
+            </div>
+            <span class="pill live">LIVE</span>
+          </div>
+
+          <div class="bankruptcy-alert" id="bankruptcyAlert" role="status" aria-live="polite" hidden>
+            <strong>破产警报</strong>
+            <span>账户净值跌破零线，投资账户进入爆仓区。</span>
+          </div>
+
+          <div class="bank-panel">
+            <div class="bank-heading">
+              <h3 id="bankTitle">银行与杠杆</h3>
+              <span id="ltvValue">LTV 0%</span>
+            </div>
+            <label class="leverage-control" for="leverageRange">
+              <span id="leverageLabel">交易杠杆</span>
+              <strong id="leverageValue">1x</strong>
+              <input id="leverageRange" type="range" min="1" max="50" value="1" step="1" />
+            </label>
+            <div class="leverage-presets" id="leveragePresets" aria-label="杠杆快捷档位">
+              <button type="button" data-leverage="1">1x</button>
+              <button type="button" data-leverage="5">5x</button>
+              <button type="button" data-leverage="10">10x</button>
+              <button type="button" data-leverage="20">20x</button>
+              <button type="button" data-leverage="50">50x</button>
+            </div>
+            <label class="loan-input" for="loanAmount">
+              <span id="loanLabel">抵押借贷金额</span>
+              <input id="loanAmount" type="number" min="0" step="1000000" placeholder="1000000000" />
+            </label>
+            <div class="bank-actions">
+              <button type="button" id="borrowButton">借入</button>
+              <button type="button" id="repayButton">还款</button>
+              <button type="button" id="interestButton">计息一天</button>
+            </div>
+            <p class="bank-note" id="bankNote">50% 为警戒线，99% 为爆仓线；借款会按年化利率滚动计息。</p>
+          </div>
+
+          <div class="insight-list">
+            <h3 id="insightTitle">账户风控</h3>
+            <div id="affordList"></div>
+          </div>
+
+          <div class="deal-tape">
+            <div class="deal-tape-heading">
+              <h3 id="logTitle">成交电报</h3>
+              <button id="clearLogButton" type="button">清空</button>
+            </div>
+            <div id="logList" class="log-list"></div>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <template id="emptyInventoryTemplate">
+      <div class="empty-state">
+        <div class="empty-icon" aria-hidden="true">⌁</div>
+        <strong>投资组合还是空的</strong>
+        <p>从中间挑一个资产开始建仓，左侧会记录你的持仓。</p>
+      </div>
+    </template>
+
+    <script src="./script.js"></script>
+  </body>
+</html>
