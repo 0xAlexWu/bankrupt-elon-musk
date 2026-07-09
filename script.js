@@ -7,10 +7,11 @@ const RISK_APR_SPREAD = 0.24;
 const LEVERAGE_APR_SPREAD = 0.0012;
 const MS_PER_YEAR = 365 * 24 * 60 * 60 * 1000;
 const PRICE_REFRESH_CHECK_INTERVAL_MS = 60 * 1000;
-const NEW_YORK_TZ = "America/New_York";
+const SETTLEMENT_WINDOW_MS = 30 * 60 * 1000;
+const TRADE_FRACTIONS = [1 / 4, 1 / 8, 1 / 16, 1 / 32];
 const HONG_KONG_TZ = "Asia/Hong_Kong";
-const MARKET_CLOSE_HOUR_NY = 16;
-const MARKET_CLOSE_MINUTE_NY = 0;
+const MARKET_CLOSE_HOUR_HKT = 17;
+const MARKET_CLOSE_MINUTE_HKT = 30;
 const SERVER_PLAYER_COUNT = 10_000_000;
 const FALLBACK_FX = {
   USD: 1,
@@ -49,6 +50,40 @@ const FX_DISPLAY_ORDER = [
   ["GBp", { zh: "英股便士", en: "UK pence quote" }],
   ["CHF", { zh: "瑞郎", en: "Swiss franc" }],
   ["DKK", { zh: "丹麦克朗", en: "Danish krone" }],
+];
+
+const MOCK_PLAYER_ADDRESSES = [
+  "0xA91f4d7b88c3e5b6251aa0f417822af00b7d91f2",
+  "0xB28c6e23f0da54e948aa21f69f4c55a6d8e0c114",
+  "0xC72b9d4f08aa6a6b5e1218bb9aafe4474fbc83d8",
+  "0xD03f5c9a41b7d605f17a6717e18b3d0ef31aa972",
+  "0xE64a7bde7051fa2840fb06bc78314dd6928ad66c",
+  "0xF19d20ca6bb6a12907da23c92324cd1b776a8e90",
+  "0x8D7b2a881d74c31f079fd53f6d1845673dd2090a",
+  "0x6B2a6d5a9cde84b8c62f91374a1e2d82777ac351",
+  "0x5E3f9b1e4df4bb7aa83a2b4e94d8dd9f51a30c09",
+  "0x3C9af002de7785fd0e19cd7f42d7c4079a57e4b5",
+  "0x2A6cded813a9c405a4f812057e5df83fbfe04931",
+  "0x1F8e7756fc4d9e6804098a06fe3d5a2f6d58f0bd",
+];
+
+const MOCK_ACTIVITY_TICKERS = [
+  "NVDA",
+  "BTC",
+  "INJ",
+  "ETH",
+  "AVGO",
+  "TSM",
+  "SMCI",
+  "VRT",
+  "CRWV",
+  "DOGE",
+  "LINK",
+  "GC=F",
+  "CL=F",
+  "000660.KS",
+  "2330.TW",
+  "0700.HK",
 ];
 
 const products = [
@@ -958,15 +993,16 @@ const products = [
   },
   {
     id: "dogecoin-pack",
-    name: "狗狗币一百万枚",
+    name: "狗狗币 DOGE",
     category: "金融",
     subCategory: "加密货币",
     ticker: "DOGE",
-    price: 180_000,
-    unit: "包",
+    price: 0.18,
+    unit: "枚",
+    unitEn: "coin",
     icon: "Ð",
     accent: "#c7952d",
-    description: "迷因经济的散装快乐，按百万枚采购。",
+    description: "迷因经济的散装快乐，按单枚计价交易。",
   },
   {
     id: "litecoin-coin",
@@ -2328,6 +2364,62 @@ const ASSET_CLASS_SLUGS = {
   私募: "private",
 };
 
+const REMOVED_ASSET_CLASSES = new Set(["A股", "欧股", "ETF", "债券", "私募"]);
+const CORE_CRYPTO_TICKERS = new Set([
+  "BTC",
+  "ETH",
+  "DOGE",
+  "LTC",
+  "SOL",
+  "XRP",
+  "BNB",
+  "ADA",
+  "LINK",
+  "AVAX",
+  "DOT",
+  "INJ",
+]);
+const CORE_US_STOCK_TICKERS = new Set([
+  "NVDA",
+  "AMD",
+  "AVGO",
+  "TSM",
+  "ASML",
+  "MU",
+  "SNDK",
+  "ARM",
+  "MRVL",
+  "SMCI",
+  "VRT",
+  "DELL",
+  "ANET",
+  "ALAB",
+  "CRWV",
+  "ORCL",
+  "MSFT",
+  "GOOGL",
+  "AMZN",
+  "META",
+  "PLTR",
+  "MSTR",
+  "COIN",
+  "NET",
+  "INTC",
+  "QCOM",
+  "TXN",
+  "AMAT",
+  "LRCX",
+  "KLAC",
+  "ADI",
+  "MCHP",
+  "ON",
+  "MPWR",
+  "NXPI",
+  "TER",
+  "LSCC",
+  "COHR",
+]);
+
 const US_EQUITY_GROUPS = [
   ["科技软件", "ADBE CRM INTU NOW PANW DDOG MDB SNOW SHOP TEAM WDAY ADSK ANSS CDNS SNPS APP FICO RBLX U PATH CFLT DOCU BILL OKTA HUBS TWLO DBX"],
   ["半导体", "INTC QCOM TXN AMAT LRCX KLAC ADI MCHP ON MPWR NXPI TER SWKS QRVO LSCC ENTG COHR ACLS AEHR FORM"],
@@ -2347,16 +2439,9 @@ const US_EQUITY_GROUPS = [
 ];
 
 const HK_EQUITY_GROUPS = [
-  ["互联网", "0700 9988 3690 9999 1024 9618 9868 2018 0780 0241"],
-  ["金融", "0005 1299 0388 0939 1398 3988 2318 2628 0011 2388 3328 3968"],
-  ["地产", "0016 1109 0823 1113 0688 0960 1997 1209"],
-  ["消费", "2020 2319 2331 6862 1928 1876 9633 9922"],
-  ["医药", "2269 1093 1177 9926 2359 6160 1801"],
-  ["能源", "0883 0857 0386 1088 1898 1171"],
-  ["电讯公用", "0941 0003 0002 0006 0762 0267"],
-  ["汽车", "1211 0175 9866 2015 2333"],
-  ["工业", "6690 6618 1347 0700 1766 0669"],
-  ["博彩旅游", "0027 1928 2282 0880"],
+  ["互联网", "0700 9988 3690 9999 1024 9618 9888 9626 0772 9899"],
+  ["消费科技", "1810 0241 6618 6690 2013"],
+  ["新能源车", "1211 2015 9868 9866 0175"],
 ];
 
 const A_SHARE_GROUPS = [
@@ -2422,7 +2507,13 @@ const MARKET_NAME_OVERRIDES = {
   "9999": ["网易", "NetEase"],
   "1024": ["快手", "Kuaishou"],
   "9618": ["京东集团", "JD.com"],
+  "9888": ["百度集团", "Baidu"],
+  "9626": ["哔哩哔哩", "Bilibili"],
+  "0772": ["阅文集团", "China Literature"],
+  "9899": ["网易云音乐", "Cloud Music"],
+  "1810": ["小米集团", "Xiaomi"],
   "9868": ["小鹏汽车", "XPeng"],
+  "2013": ["微盟集团", "Weimob"],
   "2018": ["瑞声科技", "AAC Technologies"],
   "0780": ["同程旅行", "Tongcheng Travel"],
   "0241": ["阿里健康", "Alibaba Health"],
@@ -2743,54 +2834,17 @@ const PRECIOUS_METAL_ASSETS = [
   ["SI=F", "白银期货", "Silver futures", "白银", "SILV", 30],
   ["PL=F", "铂金期货", "Platinum futures", "铂钯", "PLAT", 1000],
   ["PA=F", "钯金期货", "Palladium futures", "铂钯", "PALL", 1000],
-  ["GLD", "SPDR 黄金 ETF", "SPDR Gold Shares", "黄金", "GLD", 220],
-  ["IAU", "iShares 黄金 ETF", "iShares Gold Trust", "黄金", "IAU", 45],
-  ["SGOL", "瑞士黄金 ETF", "Aberdeen Physical Gold", "黄金", "SGOL", 23],
-  ["PHYS", "Sprott 实物黄金", "Sprott Physical Gold", "黄金", "PHYS", 18],
-  ["SLV", "iShares 白银 ETF", "iShares Silver Trust", "白银", "SLV", 28],
-  ["PSLV", "Sprott 实物白银", "Sprott Physical Silver", "白银", "PSLV", 10],
-  ["PPLT", "铂金 ETF", "Aberdeen Platinum ETF", "铂钯", "PPLT", 90],
-  ["PALL", "钯金 ETF", "Aberdeen Palladium ETF", "铂钯", "PALL", 95],
-  ["GDX", "黄金矿业 ETF", "Gold Miners ETF", "贵金属矿业", "GDX", 35],
-  ["GDXJ", "小型金矿 ETF", "Junior Gold Miners ETF", "贵金属矿业", "GDXJ", 45],
-  ["NEM", "纽蒙特矿业", "Newmont", "贵金属矿业", "NEM", 40],
-  ["GOLD", "巴里克黄金", "Barrick Gold", "贵金属矿业", "GOLD", 18],
-  ["AEM", "Agnico Eagle", "Agnico Eagle Mines", "贵金属矿业", "AEM", 70],
-  ["WPM", "Wheaton Precious Metals", "Wheaton Precious Metals", "贵金属矿业", "WPM", 55],
-  ["FNV", "Franco-Nevada", "Franco-Nevada", "贵金属矿业", "FNV", 120],
+  ["HG=F", "铜期货", "Copper futures", "铜", "COPPER", 4],
 ];
 
 const COMMODITY_ASSETS = [
   ["CL=F", "WTI 原油期货", "WTI crude futures", "原油", "WTI", 80],
   ["BZ=F", "布伦特原油期货", "Brent crude futures", "原油", "BRENT", 85],
-  ["USO", "美国原油基金", "United States Oil Fund", "原油", "USO", 75],
-  ["BNO", "布伦特原油基金", "United States Brent Oil Fund", "原油", "BNO", 32],
   ["NG=F", "天然气期货", "Natural gas futures", "天然气", "NG", 3],
-  ["UNG", "美国天然气基金", "United States Natural Gas Fund", "天然气", "UNG", 20],
-  ["BOIL", "两倍天然气 ETF", "2x Natural Gas ETF", "天然气", "BOIL", 15],
   ["RB=F", "汽油期货", "Gasoline futures", "原油", "GAS", 2],
   ["HO=F", "取暖油期货", "Heating oil futures", "原油", "HEAT", 2],
   ["BTU", "Peabody Energy", "Peabody Energy", "煤炭", "BTU", 25],
-  ["ARCH", "Arch Resources", "Arch Resources", "煤炭", "ARCH", 150],
-  ["CEIX", "CONSOL Energy", "CONSOL Energy", "煤炭", "CEIX", 100],
-  ["HCC", "Warrior Met Coal", "Warrior Met Coal", "煤炭", "HCC", 60],
-  ["HG=F", "铜期货", "Copper futures", "工业金属", "COPPER", 4],
-  ["CPER", "美国铜基金", "United States Copper Index", "工业金属", "CPER", 28],
-  ["FCX", "自由港麦克莫兰", "Freeport-McMoRan", "工业金属", "FCX", 48],
-  ["SCCO", "南方铜业", "Southern Copper", "工业金属", "SCCO", 110],
-  ["DBB", "基本金属 ETF", "Base Metals ETF", "工业金属", "DBB", 22],
-  ["CORN", "玉米 ETF", "Corn ETF", "农产品", "CORN", 20],
-  ["WEAT", "小麦 ETF", "Wheat ETF", "农产品", "WEAT", 6],
-  ["SOYB", "大豆 ETF", "Soybean ETF", "农产品", "SOYB", 22],
-  ["CANE", "糖 ETF", "Sugar ETF", "农产品", "CANE", 12],
-  ["JO", "咖啡 ETN", "Coffee ETN", "农产品", "COFFEE", 60],
-  ["BAL", "棉花 ETN", "Cotton ETN", "农产品", "COTTON", 50],
-  ["URA", "铀矿 ETF", "Uranium ETF", "铀", "URA", 30],
-  ["CCJ", "Cameco 铀矿", "Cameco", "铀", "CCJ", 50],
-  ["UUUU", "Energy Fuels", "Energy Fuels", "铀", "UUUU", 7],
   ["DBC", "综合商品 ETF", "Commodity Index ETF", "综合商品", "DBC", 23],
-  ["PDBC", "主动商品 ETF", "Active Commodity ETF", "综合商品", "PDBC", 14],
-  ["BDRY", "干散货运价 ETF", "Dry bulk freight ETF", "航运", "BDRY", 8],
 ];
 
 function splitTickers(tickers) {
@@ -2994,7 +3048,7 @@ const expandedMarketAssets = [
       descriptionEn: `${subCategory} price proxy synced from close data.`,
     }),
   ),
-  ...COMMODITY_ASSETS.map(([ticker, name, nameEn, subCategory, mark, price], index) =>
+  ...COMMODITY_ASSETS.filter(([ticker]) => ticker !== "HG=F").map(([ticker, name, nameEn, subCategory, mark, price], index) =>
     createMarketAsset({
       ticker,
       name,
@@ -3022,7 +3076,6 @@ expandedMarketAssets.forEach((asset) => {
   }
 });
 
-const productById = new Map(products.map((product) => [product.id, product]));
 const ALL_SUBCATEGORY = "全部";
 const CATEGORY_LABELS = {
   全部: { zh: "全部", en: "All" },
@@ -3055,6 +3108,7 @@ const SUBCATEGORY_LABELS = {
   可转债: { zh: "可转债", en: "Convertibles" },
   科技制造: { zh: "科技制造", en: "Tech Hardware" },
   互联网: { zh: "互联网", en: "Internet" },
+  消费科技: { zh: "消费科技", en: "Consumer Tech" },
   新能源车: { zh: "新能源车", en: "EV" },
   消费: { zh: "消费", en: "Consumer" },
   新能源: { zh: "新能源", en: "New Energy" },
@@ -3106,6 +3160,7 @@ const SUBCATEGORY_LABELS = {
   黄金: { zh: "黄金", en: "Gold" },
   白银: { zh: "白银", en: "Silver" },
   铂钯: { zh: "铂钯", en: "Platinum & Palladium" },
+  铜: { zh: "铜", en: "Copper" },
   贵金属矿业: { zh: "贵金属矿业", en: "Metals Miners" },
   原油: { zh: "原油", en: "Crude Oil" },
   天然气: { zh: "天然气", en: "Natural Gas" },
@@ -3134,6 +3189,19 @@ function getProductCategory(product) {
   return "美股";
 }
 
+function shouldKeepProduct(product) {
+  if (!isInvestmentProduct(product)) return true;
+  const assetClass = inferAssetClass(product);
+  if (REMOVED_ASSET_CLASSES.has(assetClass)) return false;
+  if (assetClass === "加密货币") return CORE_CRYPTO_TICKERS.has(product.ticker);
+  if (assetClass === "美股") return CORE_US_STOCK_TICKERS.has(product.ticker);
+  return true;
+}
+
+products.splice(0, products.length, ...products.filter(shouldKeepProduct));
+
+const productById = new Map(products.map((product) => [product.id, product]));
+
 const categories = [
   "全部",
   ...Array.from(new Set(getInvestmentProducts().map((product) => getProductCategory(product)))),
@@ -3160,12 +3228,13 @@ const state = {
   prices: {},
   fxRates: { ...FALLBACK_FX },
   lastPriceRefresh: null,
+  lastFxRefresh: null,
   locale: "zh",
   log: [],
   selectedCategory: "全部",
   selectedSubcategory: ALL_SUBCATEGORY,
   search: "",
-  sort: "featured",
+  sort: "price-asc",
   sound: true,
 };
 
@@ -3183,7 +3252,9 @@ const I18N = {
     positionPnl: "浮盈亏",
     positionReturn: "收益率",
     cashBalance: "现金余额",
+    assetBalance: "资产余额",
     netWorth: "账户净值",
+    netWorthFormula: "= 现金余额 + 资产余额",
     totalPnl: "总盈亏",
     returnRate: "收益率",
     risk: "账户风控",
@@ -3201,30 +3272,57 @@ const I18N = {
     sell: "卖出",
     sellOne: "卖出一个",
     sellAll: "清仓",
+    buyQuantity: "买入数量",
+    sellQuantity: "卖出数量",
+    maxBuyable: "最多可买",
+    maxSellable: "可卖持仓",
+    fractionHintBuy: "按可买数量",
+    fractionHintSell: "按持仓数量",
+    estimatedMargin: "预计保证金",
+    estimatedNotional: "名义金额",
+    estimatedProceeds: "预计成交",
+    remainingAfterSell: "卖后剩余",
+    confirmBuy: "确认买入",
+    confirmSell: "确认卖出",
+    cancel: "取消",
+    sessionRangeTrade: "交易开放",
+    sessionRangeSettle: "结算暂停",
+    sessionRangeAfter: "交易恢复",
     noPosition: "没有持仓可卖",
     autoRepay: "自动还债",
     saleCash: "现金到账",
     randomInvest: "随机投资",
-    fxTicker: "外币汇率",
+    fxTicker: "全服动态",
     syncPrices: "同步价格",
     syncing: "同步中",
-    nextRefresh: "下次资产刷新",
-    marketCloseAnchor: "美股收盘 · 东八区",
+    nextRefresh: "下次收盘刷新",
+    marketCloseAnchor: "HKT 17:30 收盘",
+    tradingSession: "交易时段",
+    tradingOpen: "交易开放",
+    settlementMode: "收盘结算",
+    nextCloseTime: "下次收盘",
+    settlementWindow: "当日17:00-18:00 HKT 为清算时间暂停买卖",
+    settlementTooltip: "每日 HKT 17:00-18:00 为清算时间，后台处理数据，期间暂停全部交易。",
+    settlementBlocked: "清算时间暂停交易",
+    clearingNow: "清算中",
     soundOn: "音效开",
     soundOff: "音效关",
     reset: "重置",
-    confirmReset: "再点确认",
+    resetDialogTitle: "确认重置账户",
+    resetDialogText: "重置账户会扣除你在 INJ Pass 中的 1 个 LAM，是否继续？",
+    resetDialogYes: "是",
+    resetDialogNo: "否",
+    passContinue: "使用 INJ Pass 继续",
     language: "中文",
     search: "搜索：NVDA、比特币、腾讯、茅台、TLT...",
     sort: "排序",
-    featured: "精心排列",
     priceAsc: "价格从低到高",
     priceDesc: "价格从高到低",
     owned: "已持仓优先",
     items: "个资产",
     emptyTitle: "投资组合还是空的",
     emptyText: "从中间挑一个资产开始建仓，左侧会记录你的持仓。",
-    noLog: "等待第一笔成交。可以先同步价格，再买入股票、币、债券或港股。",
+    noLog: "等待第一笔成交。可以先同步价格，再买入股票、币、贵金属或商品。",
     bankruptcyTitle: "爆仓警报",
     bankruptcyText: "账户净值跌破零线，马斯克投资账户被你玩爆了。",
     marketValue: "市值",
@@ -3239,6 +3337,8 @@ const I18N = {
     debt: "债务",
     holdings: "持仓市值",
     dataSource: "价格源",
+    exchangeRates: "汇率",
+    exchangeDaily: "HKT 17:30 更新",
     stalePrice: "内置快照",
     livePrice: "收盘同步",
     insufficientMargin: "保证金不足",
@@ -3260,7 +3360,9 @@ const I18N = {
     positionPnl: "Unrealized P/L",
     positionReturn: "Return",
     cashBalance: "Cash",
+    assetBalance: "Assets",
     netWorth: "Net Worth",
+    netWorthFormula: "= Cash + Assets",
     totalPnl: "Total P/L",
     returnRate: "Return",
     risk: "Risk Monitor",
@@ -3278,30 +3380,57 @@ const I18N = {
     sell: "Sell",
     sellOne: "Sell one",
     sellAll: "Close",
+    buyQuantity: "Buy quantity",
+    sellQuantity: "Sell quantity",
+    maxBuyable: "Max buyable",
+    maxSellable: "Sellable position",
+    fractionHintBuy: "Of max buyable",
+    fractionHintSell: "Of position",
+    estimatedMargin: "Est. margin",
+    estimatedNotional: "Notional",
+    estimatedProceeds: "Est. proceeds",
+    remainingAfterSell: "Remaining",
+    confirmBuy: "Confirm buy",
+    confirmSell: "Confirm sell",
+    cancel: "Cancel",
+    sessionRangeTrade: "Trading open",
+    sessionRangeSettle: "Settlement pause",
+    sessionRangeAfter: "Trading resumes",
     noPosition: "No position to sell",
     autoRepay: "Auto repay",
     saleCash: "Cash received",
     randomInvest: "Random Invest",
-    fxTicker: "FX Rates",
+    fxTicker: "Server Moves",
     syncPrices: "Sync Prices",
     syncing: "Syncing",
-    nextRefresh: "Next asset refresh",
-    marketCloseAnchor: "US close · HKT",
+    nextRefresh: "Next close refresh",
+    marketCloseAnchor: "HKT 17:30 close",
+    tradingSession: "Trading session",
+    tradingOpen: "Trading open",
+    settlementMode: "Close settlement",
+    nextCloseTime: "Next close",
+    settlementWindow: "HKT 17:00-18:00 today is clearing time. Trading is paused.",
+    settlementTooltip: "Daily HKT 17:00-18:00 is clearing time for background data processing. All trading is paused.",
+    settlementBlocked: "Trading paused for close settlement",
+    clearingNow: "Clearing",
     soundOn: "Sound On",
     soundOff: "Sound Off",
     reset: "Reset",
-    confirmReset: "Confirm",
+    resetDialogTitle: "Reset account?",
+    resetDialogText: "Resetting the account will deduct 1 LAM from your INJ Pass. Continue?",
+    resetDialogYes: "Yes",
+    resetDialogNo: "No",
+    passContinue: "Continue with INJ Pass",
     language: "English",
     search: "Search: NVDA, Bitcoin, Tencent, Moutai, TLT...",
     sort: "Sort",
-    featured: "Featured",
     priceAsc: "Price low to high",
     priceDesc: "Price high to low",
     owned: "Held first",
     items: "assets",
     emptyTitle: "Your portfolio is empty",
     emptyText: "Pick an asset in the center to start building positions.",
-    noLog: "Waiting for the first trade. Sync prices, then buy stocks, crypto, bonds, or HK shares.",
+    noLog: "Waiting for the first trade. Sync prices, then buy stocks, crypto, metals, or commodities.",
     bankruptcyTitle: "Liquidation Alert",
     bankruptcyText: "Net worth has dropped below zero. You blew up the Musk investment account.",
     marketValue: "Market value",
@@ -3316,6 +3445,8 @@ const I18N = {
     debt: "Debt",
     holdings: "Holdings",
     dataSource: "Price source",
+    exchangeRates: "FX Rates",
+    exchangeDaily: "HKT 17:30 refresh",
     stalePrice: "Fallback snapshot",
     livePrice: "Synced close",
     insufficientMargin: "Insufficient margin",
@@ -3323,6 +3454,222 @@ const I18N = {
     noCollateral: "Collateral required",
     interestCharged: "Interest charged",
     liquidated: "Liquidated",
+  },
+  ja: {
+    brandTitle: "マスクを破産させろ",
+    brandSubtitle: "INJ Pass 夏スペシャル、500億ドルでマスクを破産寸前まで追い込めるか。",
+    portfolio: "ポートフォリオ",
+    market: "グローバル資産",
+    treasury: "レバレッジ取引",
+    lossRankTitle: "全サーバー損失ランキング",
+    positionAsset: "銘柄",
+    positionQty: "保有",
+    positionValue: "時価",
+    positionPnl: "含み損益",
+    positionReturn: "リターン",
+    cashBalance: "現金残高",
+    assetBalance: "資産残高",
+    netWorth: "純資産",
+    netWorthFormula: "= 現金残高 + 資産残高",
+    totalPnl: "総損益",
+    returnRate: "収益率",
+    risk: "リスク管理",
+    bank: "銀行とレバレッジ",
+    leverage: "取引レバレッジ",
+    loan: "担保借入額",
+    borrow: "借入",
+    repay: "返済",
+    settleInterest: "1日分利息",
+    bankNote: "50% は警戒ライン、99% はロスカットライン。借入は続けられますが、利息は債務に加算されます。",
+    logTitle: "約定テープ",
+    clear: "クリア",
+    buy: "買入",
+    allIn: "全力買い",
+    sell: "売却",
+    sellOne: "1つ売却",
+    sellAll: "全決済",
+    buyQuantity: "買入数量",
+    sellQuantity: "売却数量",
+    maxBuyable: "最大買入数",
+    maxSellable: "売却可能数",
+    fractionHintBuy: "最大買入数基準",
+    fractionHintSell: "保有数基準",
+    estimatedMargin: "概算証拠金",
+    estimatedNotional: "名目金額",
+    estimatedProceeds: "概算約定",
+    remainingAfterSell: "売却後残高",
+    confirmBuy: "買入確定",
+    confirmSell: "売却確定",
+    cancel: "キャンセル",
+    sessionRangeTrade: "取引可能",
+    sessionRangeSettle: "清算停止",
+    sessionRangeAfter: "取引再開",
+    noPosition: "売却できる保有なし",
+    autoRepay: "自動返済",
+    saleCash: "現金入金",
+    randomInvest: "ランダム投資",
+    fxTicker: "全サーバー動向",
+    syncPrices: "価格同期",
+    syncing: "同期中",
+    nextRefresh: "次回引け更新",
+    marketCloseAnchor: "HKT 17:30 引け",
+    tradingSession: "取引時間",
+    tradingOpen: "取引可能",
+    settlementMode: "引け清算",
+    nextCloseTime: "次回引け",
+    settlementWindow: "当日 HKT 17:00-18:00 は清算時間のため売買停止",
+    settlementTooltip: "毎日 HKT 17:00-18:00 は清算時間です。バックグラウンドでデータ処理を行うため、すべての取引を停止します。",
+    settlementBlocked: "引け清算のため取引停止",
+    clearingNow: "清算中",
+    soundOn: "効果音オン",
+    soundOff: "効果音オフ",
+    reset: "リセット",
+    resetDialogTitle: "アカウントをリセットしますか？",
+    resetDialogText: "アカウントをリセットすると INJ Pass から 1 LAM が差し引かれます。続行しますか？",
+    resetDialogYes: "はい",
+    resetDialogNo: "いいえ",
+    passContinue: "INJ Passで続ける",
+    language: "日本語",
+    search: "検索：NVDA、ビットコイン、テンセント、TLT...",
+    sort: "並び替え",
+    priceAsc: "価格が低い順",
+    priceDesc: "価格が高い順",
+    owned: "保有優先",
+    items: "件の資産",
+    emptyTitle: "ポートフォリオは空です",
+    emptyText: "中央から資産を選んでポジションを作りましょう。",
+    noLog: "最初の取引待ち。価格を同期してから株、暗号資産、金属、商品を買えます。",
+    bankruptcyTitle: "ロスカット警報",
+    bankruptcyText: "純資産がゼロを下回り、マスクの投資口座を吹き飛ばしました。",
+    marketValue: "時価",
+    cost: "コスト",
+    pnl: "損益",
+    unitPrice: "現在値",
+    loanCapacity: "借入余力",
+    warningRoom: "50% 警戒まで",
+    liquidationRoom: "99% ロスカットまで",
+    borrowApr: "借入年率",
+    accruedInterest: "累計利息",
+    debt: "債務",
+    holdings: "保有時価",
+    dataSource: "価格ソース",
+    exchangeRates: "為替",
+    exchangeDaily: "HKT 17:30 更新",
+    stalePrice: "内蔵スナップショット",
+    livePrice: "終値同期",
+    insufficientMargin: "証拠金不足",
+    insufficientRepay: "返済できる債務なし",
+    noCollateral: "先に担保資産が必要",
+    interestCharged: "利息計上",
+    liquidated: "ロスカット済み",
+  },
+  ko: {
+    brandTitle: "머스크를 파산시키기",
+    brandSubtitle: "INJ Pass 여름 특별 이벤트, 500억 달러로 머스크를 끝까지 몰아붙여 보세요.",
+    portfolio: "포트폴리오",
+    market: "글로벌 자산",
+    treasury: "레버리지 거래",
+    lossRankTitle: "전체 서버 손실 순위",
+    positionAsset: "종목",
+    positionQty: "보유",
+    positionValue: "평가액",
+    positionPnl: "평가손익",
+    positionReturn: "수익률",
+    cashBalance: "현금 잔액",
+    assetBalance: "자산 잔액",
+    netWorth: "순자산",
+    netWorthFormula: "= 현금 잔액 + 자산 잔액",
+    totalPnl: "총손익",
+    returnRate: "수익률",
+    risk: "리스크 관리",
+    bank: "은행과 레버리지",
+    leverage: "거래 레버리지",
+    loan: "담보 대출 금액",
+    borrow: "대출",
+    repay: "상환",
+    settleInterest: "하루 이자",
+    bankNote: "50%는 경고선, 99%는 청산선입니다. 대출은 계속 가능하지만 이자는 부채에 더해집니다.",
+    logTitle: "체결 테이프",
+    clear: "비우기",
+    buy: "매수",
+    allIn: "풀매수",
+    sell: "매도",
+    sellOne: "1개 매도",
+    sellAll: "전량 청산",
+    buyQuantity: "매수 수량",
+    sellQuantity: "매도 수량",
+    maxBuyable: "최대 매수",
+    maxSellable: "매도 가능",
+    fractionHintBuy: "최대 매수 기준",
+    fractionHintSell: "보유량 기준",
+    estimatedMargin: "예상 증거금",
+    estimatedNotional: "명목 금액",
+    estimatedProceeds: "예상 체결",
+    remainingAfterSell: "매도 후 잔량",
+    confirmBuy: "매수 확인",
+    confirmSell: "매도 확인",
+    cancel: "취소",
+    sessionRangeTrade: "거래 가능",
+    sessionRangeSettle: "정산 중지",
+    sessionRangeAfter: "거래 재개",
+    noPosition: "매도할 보유 없음",
+    autoRepay: "자동 상환",
+    saleCash: "현금 입금",
+    randomInvest: "랜덤 투자",
+    fxTicker: "전체 서버 동향",
+    syncPrices: "가격 동기화",
+    syncing: "동기화 중",
+    nextRefresh: "다음 마감 갱신",
+    marketCloseAnchor: "HKT 17:30 마감",
+    tradingSession: "거래 시간",
+    tradingOpen: "거래 가능",
+    settlementMode: "마감 정산",
+    nextCloseTime: "다음 마감",
+    settlementWindow: "당일 HKT 17:00-18:00은 정산 시간으로 매매가 중지됩니다",
+    settlementTooltip: "매일 HKT 17:00-18:00은 정산 시간입니다. 백그라운드 데이터 처리 중이므로 모든 거래가 중지됩니다.",
+    settlementBlocked: "마감 정산 중에는 거래가 중지됩니다",
+    clearingNow: "정산 중",
+    soundOn: "효과음 켬",
+    soundOff: "효과음 끔",
+    reset: "초기화",
+    resetDialogTitle: "계정을 초기화할까요?",
+    resetDialogText: "계정을 초기화하면 INJ Pass에서 1 LAM이 차감됩니다. 계속할까요?",
+    resetDialogYes: "예",
+    resetDialogNo: "아니요",
+    passContinue: "INJ Pass로 계속",
+    language: "한국어",
+    search: "검색: NVDA, 비트코인, 텐센트, TLT...",
+    sort: "정렬",
+    priceAsc: "가격 낮은순",
+    priceDesc: "가격 높은순",
+    owned: "보유 우선",
+    items: "개 자산",
+    emptyTitle: "포트폴리오가 비어 있습니다",
+    emptyText: "가운데에서 자산을 골라 포지션을 만들어 보세요.",
+    noLog: "첫 거래를 기다리는 중입니다. 가격을 동기화한 뒤 주식, 코인, 금속, 상품을 매수하세요.",
+    bankruptcyTitle: "청산 경보",
+    bankruptcyText: "순자산이 0 아래로 떨어졌습니다. 머스크 투자 계좌가 터졌습니다.",
+    marketValue: "평가액",
+    cost: "원가",
+    pnl: "손익",
+    unitPrice: "현재가",
+    loanCapacity: "대출 여력",
+    warningRoom: "50% 경고선까지",
+    liquidationRoom: "99% 청산선까지",
+    borrowApr: "대출 연이율",
+    accruedInterest: "누적 이자",
+    debt: "부채",
+    holdings: "보유 평가액",
+    dataSource: "가격 소스",
+    exchangeRates: "환율",
+    exchangeDaily: "HKT 17:30 갱신",
+    stalePrice: "내장 스냅샷",
+    livePrice: "종가 동기화",
+    insufficientMargin: "증거금 부족",
+    insufficientRepay: "상환할 부채 없음",
+    noCollateral: "먼저 담보 자산이 필요합니다",
+    interestCharged: "이자 반영",
+    liquidated: "청산됨",
   },
 };
 
@@ -3345,7 +3692,9 @@ const els = {
   bankruptcyAlert: document.querySelector("#bankruptcyAlert"),
   uniqueCount: document.querySelector("#uniqueCount"),
   balanceValue: document.querySelector("#balanceValue"),
+  assetBalanceValue: document.querySelector("#assetBalanceValue"),
   spentValue: document.querySelector("#spentValue"),
+  pnlMetric: document.querySelector("#pnlMetric"),
   remainingPercent: document.querySelector("#remainingPercent"),
   spentPercent: document.querySelector("#spentPercent"),
   progressFill: document.querySelector("#progressFill"),
@@ -3357,14 +3706,25 @@ const els = {
   visibleCount: document.querySelector("#visibleCount"),
   searchInput: document.querySelector("#searchInput"),
   sortSelect: document.querySelector("#sortSelect"),
-  languageButton: document.querySelector("#languageButton"),
-  languageText: document.querySelector("#languageText"),
+  languageSelect: document.querySelector("#languageSelect"),
   priceRefreshButton: document.querySelector("#priceRefreshButton"),
   priceRefreshText: document.querySelector("#priceRefreshText"),
   marketClock: document.querySelector("#marketClock"),
   marketClockLabel: document.querySelector("#marketClockLabel"),
   marketClockCountdown: document.querySelector("#marketClockCountdown"),
   marketClockTime: document.querySelector("#marketClockTime"),
+  sessionBar: document.querySelector("#sessionBar"),
+  sessionStatus: document.querySelector("#sessionStatus"),
+  sessionTitle: document.querySelector("#sessionTitle"),
+  sessionWarning: document.querySelector("#sessionWarning"),
+  sessionHelp: document.querySelector("#sessionHelp"),
+  sessionCloseTime: document.querySelector("#sessionCloseTime"),
+  sessionCountdown: document.querySelector("#sessionCountdown"),
+  sessionWindow: document.querySelector("#sessionWindow"),
+  sessionMarker: document.querySelector("#sessionMarker"),
+  exchangeTitle: document.querySelector("#exchangeTitle"),
+  exchangeNote: document.querySelector("#exchangeNote"),
+  exchangeRateList: document.querySelector("#exchangeRateList"),
   fxTickerLabel: document.querySelector("#fxTickerLabel"),
   fxTickerTrack: document.querySelector("#fxTickerTrack"),
   soundButton: document.querySelector("#soundButton"),
@@ -3372,6 +3732,13 @@ const els = {
   soundText: document.querySelector("#soundText"),
   resetButton: document.querySelector("#resetButton"),
   resetText: document.querySelector("#resetText"),
+  resetDialog: document.querySelector("#resetDialog"),
+  resetDialogTitle: document.querySelector("#resetDialogTitle"),
+  resetDialogText: document.querySelector("#resetDialogText"),
+  resetConfirmButton: document.querySelector("#resetConfirmButton"),
+  resetCancelButton: document.querySelector("#resetCancelButton"),
+  passButton: document.querySelector("#passButton"),
+  passText: document.querySelector("#passText"),
   chaosButton: document.querySelector("#chaosButton"),
   clearLogButton: document.querySelector("#clearLogButton"),
   ltvValue: document.querySelector("#ltvValue"),
@@ -3387,9 +3754,9 @@ const els = {
 };
 
 let audioContext;
-let resetArmed = false;
-let resetTimer;
 let focusedProductId = null;
+let activeTrade = null;
+let lastSettlementLocked = null;
 
 function loadState() {
   try {
@@ -3411,7 +3778,8 @@ function loadState() {
           ? { ...FALLBACK_FX, ...saved.fxRates }
           : { ...FALLBACK_FX };
       state.lastPriceRefresh = saved.lastPriceRefresh || null;
-      state.locale = saved.locale === "en" ? "en" : "zh";
+      state.lastFxRefresh = saved.lastFxRefresh || null;
+      state.locale = ["zh", "en", "ja", "ko"].includes(saved.locale) ? saved.locale : "zh";
       state.log = Array.isArray(saved.log) ? saved.log.slice(0, 20) : [];
       state.sound = typeof saved.sound === "boolean" ? saved.sound : true;
       state.selectedCategory = categories.includes(saved.selectedCategory)
@@ -3422,9 +3790,9 @@ function loadState() {
       )
         ? saved.selectedSubcategory
         : ALL_SUBCATEGORY;
-      state.sort = ["featured", "price-asc", "price-desc", "owned"].includes(saved.sort)
+      state.sort = ["price-asc", "price-desc", "owned"].includes(saved.sort)
         ? saved.sort
-        : "featured";
+        : "price-asc";
     }
   } catch {
     state.inventory = {};
@@ -3446,6 +3814,7 @@ function saveState() {
       prices: state.prices,
       fxRates: state.fxRates,
       lastPriceRefresh: state.lastPriceRefresh,
+      lastFxRefresh: state.lastFxRefresh,
       locale: state.locale,
       log: state.log,
       sound: state.sound,
@@ -3621,13 +3990,21 @@ function formatCurrency(value, compact = false) {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
-    maximumFractionDigits: compact ? 2 : 0,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
     notation: compact ? "compact" : "standard",
   }).format(value);
 }
 
 function formatNumber(value) {
-  return new Intl.NumberFormat(state.locale === "en" ? "en-US" : "zh-CN", {
+  const locale =
+    {
+      zh: "zh-CN",
+      en: "en-US",
+      ja: "ja-JP",
+      ko: "ko-KR",
+    }[state.locale] || "zh-CN";
+  return new Intl.NumberFormat(locale, {
     maximumFractionDigits: 0,
   }).format(value);
 }
@@ -3646,24 +4023,99 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
-function formatFxRate(currency, rate) {
+function formatAddress(address) {
+  if (!address || address.length <= 8) return address || "";
+  return `${address.slice(0, 3)}...${address.slice(-4)}`;
+}
+
+function getDisplayedFxCurrencies() {
+  const activeCurrencies = new Set();
+  getInvestmentProducts().forEach((product) => {
+    const declaredCurrency = product.currency || "USD";
+    const quoteCurrency = state.prices?.[product.id]?.currency;
+    [declaredCurrency, quoteCurrency].forEach((currency) => {
+      if (currency && currency !== "USD") activeCurrencies.add(currency);
+    });
+  });
+  return FX_DISPLAY_ORDER.filter(([currency]) => activeCurrencies.has(currency));
+}
+
+function formatFxRate(rate) {
   if (!Number.isFinite(rate) || rate <= 0) return "--";
-  if (currency === "KRW" || currency === "JPY" || currency === "GBp") return `$${rate.toFixed(5)}`;
-  if (rate < 0.1) return `$${rate.toFixed(4)}`;
-  return `$${rate.toFixed(3)}`;
+  if (rate >= 1) return rate.toFixed(2);
+  if (rate >= 0.1) return rate.toFixed(4);
+  return rate.toFixed(6);
+}
+
+function renderExchangeRates() {
+  if (!els.exchangeRateList) return;
+  if (els.exchangeTitle) els.exchangeTitle.textContent = t("exchangeRates");
+  renderExchangeCountdown();
+  const currencies = getDisplayedFxCurrencies();
+  els.exchangeRateList.innerHTML = currencies
+    .map(([currency, label]) => {
+      const rate = state.fxRates[currency] || FALLBACK_FX[currency];
+      return `
+        <div class="exchange-row">
+          <span>
+            <b>${escapeHtml(label[state.locale] || label.zh)}</b>
+            <em>${escapeHtml(currency)}/USD</em>
+          </span>
+          <strong>${formatFxRate(rate)}</strong>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderExchangeCountdown(now = new Date(), nextClose = getNextMarketClose(now)) {
+  if (!els.exchangeNote) return;
+  if (getTradingSessionState(now).locked) {
+    els.exchangeNote.textContent = t("clearingNow");
+    return;
+  }
+  const duration = formatRefreshDuration(nextClose - now);
+  const text =
+    {
+      en: `FX refresh after HKT 17:30 close · ${duration}`,
+      ja: `為替 HKT 17:30 引け後更新 · ${duration}`,
+      ko: `환율 HKT 17:30 마감 후 갱신 · ${duration}`,
+    }[state.locale] || `汇率 HKT 17:30 收盘后刷新 · ${duration}`;
+  els.exchangeNote.textContent = text;
 }
 
 function renderFxTicker() {
   if (!els.fxTickerTrack) return;
   if (els.fxTickerLabel) els.fxTickerLabel.textContent = t("fxTicker");
-  const rates = FX_DISPLAY_ORDER.map(([currency, label]) => {
-    const rate = state.fxRates[currency] || FALLBACK_FX[currency];
-    const name = state.locale === "en" ? label.en : label.zh;
-    return `${escapeHtml(name)} ${escapeHtml(currency)} ${escapeHtml(formatFxRate(currency, rate))}`;
-  }).join(" / ");
+  const productsByTicker = new Map(getInvestmentProducts().map((product) => [product.ticker, product]));
+  const fallbackProducts = getInvestmentProducts().slice(0, 24);
+  const activityItems = MOCK_PLAYER_ADDRESSES.map((address, index) => {
+    const ticker = MOCK_ACTIVITY_TICKERS[index % MOCK_ACTIVITY_TICKERS.length];
+    const product = productsByTicker.get(ticker) || fallbackProducts[index % fallbackProducts.length];
+    const action = index % 3 === 1 ? "sell" : "buy";
+    const actionText =
+      state.locale === "en"
+        ? action === "buy"
+          ? "just bought"
+          : "just sold"
+        : action === "buy"
+          ? "刚刚买入"
+          : "刚刚卖出";
+    const assetLabel = product ? product.ticker || getProductName(product) : ticker;
+    const assetControl = product
+      ? `<button class="activity-asset" type="button" data-action="focus-activity" data-id="${escapeHtml(product.id)}">${escapeHtml(assetLabel)}</button>`
+      : `<span class="activity-asset">${escapeHtml(assetLabel)}</span>`;
+    return `
+      <span class="activity-item">
+        <span class="activity-address">${escapeHtml(formatAddress(address))}</span>
+        <span class="activity-action ${action}">${escapeHtml(actionText)}</span>
+        ${assetControl}
+      </span>
+    `;
+  }).join('<span class="activity-separator">/</span>');
   els.fxTickerTrack.innerHTML = `
-    <div class="fx-ticker-line">${rates}</div>
-    <div class="fx-ticker-line" aria-hidden="true">${rates}</div>
+    <div class="fx-ticker-line">${activityItems}</div>
+    <div class="fx-ticker-line" aria-hidden="true">${activityItems}</div>
   `;
 }
 
@@ -3679,10 +4131,10 @@ function getAssetMark(product) {
 
 function getMarkFontSize(mark) {
   const length = String(mark).length;
-  if (length <= 1) return 48;
-  if (length <= 3) return 36;
-  if (length <= 5) return 28;
-  return 22;
+  if (length <= 1) return 44;
+  if (length <= 3) return 32;
+  if (length <= 5) return 25;
+  return 20;
 }
 
 function renderArt(product) {
@@ -3694,10 +4146,10 @@ function renderArt(product) {
       <rect width="280" height="150" fill="#ffffff"></rect>
       <path d="M0 116 C42 88 78 98 118 70 C164 38 212 54 280 22 L280 150 L0 150 Z" fill="${accent}" opacity="0.12"></path>
       <path d="M0 126 C72 112 104 131 156 98 C198 72 228 78 280 52 L280 150 L0 150 Z" fill="${accent}" opacity="0.2"></path>
-      <rect x="57" y="38" width="166" height="66" rx="8" fill="#fff" opacity="0.9"></rect>
-      <rect x="57" y="38" width="166" height="66" rx="8" fill="none" stroke="${accent}" stroke-width="2" opacity="0.3"></rect>
-      <text x="140" y="70" text-anchor="middle" dominant-baseline="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="${fontSize}" fill="${accent}" letter-spacing="0">${mark}</text>
-      <path d="M58 126 H222" stroke="${accent}" stroke-width="5" stroke-linecap="round" opacity="0.38"></path>
+      <text x="142" y="73" text-anchor="middle" dominant-baseline="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-weight="900" font-size="${fontSize}" fill="#0f172a" opacity="0.18" letter-spacing="0" text-rendering="geometricPrecision">${mark}</text>
+      <text x="140" y="70" text-anchor="middle" dominant-baseline="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-weight="900" font-size="${fontSize}" fill="#ffffff" stroke="#ffffff" stroke-width="8" stroke-linejoin="round" letter-spacing="0" text-rendering="geometricPrecision">${mark}</text>
+      <text x="140" y="70" text-anchor="middle" dominant-baseline="middle" font-family="Inter, Arial, Helvetica, sans-serif" font-weight="900" font-size="${fontSize}" fill="${accent}" stroke="#182033" stroke-width="0.9" stroke-linejoin="round" letter-spacing="0" text-rendering="geometricPrecision" paint-order="stroke fill">${mark}</text>
+      <path d="M96 105 H184" stroke="${accent}" stroke-width="4.5" stroke-linecap="round" opacity="0.5"></path>
     </svg>
   `;
 }
@@ -3778,6 +4230,7 @@ function getVisibleProducts() {
 function renderProducts() {
   const balance = getBalance();
   const visible = getVisibleProducts();
+  const settlementLocked = isSettlementLocked();
   els.visibleCount.textContent = `${visible.length} ${t("items")}`;
   els.productGrid.innerHTML = visible
     .map((product) => {
@@ -3786,12 +4239,12 @@ function renderProducts() {
       const margin = price / state.leverage;
       const overdraft = margin > balance;
       const tagLabel = product.subCategory || getProductCategory(product);
-      const currency = getProductCurrency(product);
       const live = state.prices?.[product.id];
       const sourceLabel = live ? t("livePrice") : t("stalePrice");
       const selected = focusedProductId === product.id;
+      const activeSide = activeTrade?.productId === product.id ? activeTrade.side : null;
       return `
-        <article class="product-card ${overdraft ? "overdraft" : ""} ${owned ? "owned" : ""} ${selected ? "selected" : ""}" style="--accent: ${product.accent}" data-product-id="${escapeHtml(product.id)}">
+        <article class="product-card ${overdraft ? "overdraft" : ""} ${owned ? "owned" : ""} ${selected ? "selected" : ""} ${activeSide ? "has-trade-ticket" : ""}" style="--accent: ${product.accent}" data-product-id="${escapeHtml(product.id)}">
           <div class="product-visual">
             ${renderArt(product)}
             ${owned ? `<span class="owned-badge">x${formatNumber(owned)}</span>` : ""}
@@ -3804,27 +4257,181 @@ function renderProducts() {
             <p class="product-desc">${escapeHtml(getProductDescription(product))}</p>
             <div class="price-line">
               <strong>${formatCurrency(price, price >= 1_000_000_000)}</strong>
-              <span>${escapeHtml(sourceLabel)} · ${escapeHtml(currency)}</span>
+              <span>${escapeHtml(sourceLabel)} · USD</span>
             </div>
           </div>
           <div class="product-actions">
-            <button class="buy-button" type="button" data-action="buy" data-id="${product.id}" ${state.liquidated ? "disabled" : ""}>
+            <button class="buy-button" type="button" data-action="buy" data-id="${product.id}" ${state.liquidated || settlementLocked ? "disabled" : ""}>
               ${escapeHtml(t("buy"))}
             </button>
-            <button class="max-button" type="button" data-action="max" data-id="${product.id}" ${state.liquidated ? "disabled" : ""}>
+            <button class="max-button" type="button" data-action="max" data-id="${product.id}" ${state.liquidated || settlementLocked ? "disabled" : ""}>
               ${escapeHtml(t("allIn"))}
             </button>
-            <button class="sell-button" type="button" data-action="sell" data-id="${product.id}" ${state.liquidated || !owned ? "disabled" : ""}>
+            <button class="sell-button" type="button" data-action="sell" data-id="${product.id}" ${state.liquidated || settlementLocked || !owned ? "disabled" : ""}>
               ${escapeHtml(t("sell"))}
             </button>
-            <button class="sell-all-button" type="button" data-action="sell-all" data-id="${product.id}" ${state.liquidated || !owned ? "disabled" : ""}>
+            <button class="sell-all-button" type="button" data-action="sell-all" data-id="${product.id}" ${state.liquidated || settlementLocked || !owned ? "disabled" : ""}>
               ${escapeHtml(t("sellAll"))}
             </button>
           </div>
+          ${activeSide ? renderTradeTicket(product, activeSide) : ""}
         </article>
       `;
     })
     .join("");
+}
+
+function getMaxBuyQuantity(product) {
+  const price = getProductPrice(product);
+  if (price <= 0) return 0;
+  return Math.max(0, Math.floor((Math.max(0, state.cash) * state.leverage) / price));
+}
+
+function getMaxTradeQuantity(product, side) {
+  if (side === "buy") return getMaxBuyQuantity(product);
+  return Math.max(0, Math.floor(getPositionQuantity(state.inventory[product.id])));
+}
+
+function clampTradeQuantity(product, side, quantity) {
+  const maxQuantity = getMaxTradeQuantity(product, side);
+  const safeQuantity = Math.floor(Number(quantity) || 0);
+  if (maxQuantity <= 0 || safeQuantity <= 0) return 0;
+  return Math.min(maxQuantity, safeQuantity);
+}
+
+function getFractionTradeQuantity(product, side, fraction) {
+  const maxQuantity = getMaxTradeQuantity(product, side);
+  if (maxQuantity <= 0) return 0;
+  return Math.max(1, Math.floor(maxQuantity * fraction));
+}
+
+function getTradeEstimateText(product, side, quantity) {
+  const safeQuantity = clampTradeQuantity(product, side, quantity);
+  if (safeQuantity <= 0) {
+    return side === "buy" ? t("insufficientMargin") : t("noPosition");
+  }
+  const price = getProductPrice(product);
+  if (side === "buy") {
+    const notional = price * safeQuantity;
+    const margin = notional / state.leverage;
+    return `${t("estimatedNotional")} ${formatCurrency(notional, notional >= 1_000_000_000)} · ${t("estimatedMargin")} ${formatCurrency(margin, margin >= 1_000_000_000)}`;
+  }
+  const proceeds = price * safeQuantity;
+  const remaining = getMaxTradeQuantity(product, side) - safeQuantity;
+  return `${t("estimatedProceeds")} ${formatCurrency(proceeds, proceeds >= 1_000_000_000)} · ${t("remainingAfterSell")} ${formatNumber(remaining)}`;
+}
+
+function renderTradeTicket(product, side) {
+  const maxQuantity = getMaxTradeQuantity(product, side);
+  const defaultQuantity = maxQuantity > 0 ? 1 : 0;
+  const unit = getUnitLabel(product);
+  const sideLabel = side === "buy" ? t("buyQuantity") : t("sellQuantity");
+  const limitLabel = side === "buy" ? t("maxBuyable") : t("maxSellable");
+  const fractionHint = side === "buy" ? t("fractionHintBuy") : t("fractionHintSell");
+  const confirmLabel = side === "buy" ? t("confirmBuy") : t("confirmSell");
+  const price = getProductPrice(product);
+  const disabled = maxQuantity <= 0;
+  return `
+    <div class="trade-ticket" data-id="${escapeHtml(product.id)}" data-side="${escapeHtml(side)}">
+      <div class="trade-ticket-header">
+        <strong>${escapeHtml(sideLabel)}</strong>
+        <span>${escapeHtml(formatCurrency(price, price >= 1_000_000_000))} / ${escapeHtml(unit)}</span>
+      </div>
+      <label class="trade-quantity-field">
+        <span class="trade-quantity-row">
+          <span>${escapeHtml(sideLabel)}</span>
+          <input class="trade-quantity-input" type="number" min="1" max="${maxQuantity}" step="1" inputmode="numeric" value="${defaultQuantity}" ${disabled ? "disabled" : ""} aria-label="${escapeHtml(sideLabel)}" />
+        </span>
+        <span class="trade-limit">${escapeHtml(limitLabel)} ${escapeHtml(formatNumber(maxQuantity))} ${escapeHtml(unit)}</span>
+      </label>
+      <div class="trade-fractions" aria-label="${escapeHtml(fractionHint)}">
+        ${TRADE_FRACTIONS.map((fraction) => {
+          const label = `1/${Math.round(1 / fraction)}`;
+          return `<button type="button" data-action="trade-fraction" data-fraction="${fraction}" ${disabled ? "disabled" : ""} title="${escapeHtml(`${fractionHint} ${label}`)}">${label}</button>`;
+        }).join("")}
+      </div>
+      <p class="trade-estimate" data-trade-estimate>${escapeHtml(getTradeEstimateText(product, side, defaultQuantity))}</p>
+      <div class="trade-ticket-actions">
+        <button class="trade-confirm-button ${escapeHtml(side)}" type="button" data-action="trade-confirm" ${disabled ? "disabled" : ""}>${escapeHtml(confirmLabel)}</button>
+        <button class="trade-cancel-button" type="button" data-action="trade-cancel">${escapeHtml(t("cancel"))}</button>
+      </div>
+    </div>
+  `;
+}
+
+function openTradeTicket(productId, side) {
+  if (state.liquidated) {
+    addLog(t("bankruptcyTitle"), t("bankruptcyText"));
+    renderAll();
+    return;
+  }
+  if (isSettlementLocked()) {
+    blockSettlementTrading();
+    return;
+  }
+  const product = productById.get(productId);
+  if (!product) return;
+  if (side === "sell" && getPositionQuantity(state.inventory[productId]) <= 0) {
+    sellProduct(productId);
+    return;
+  }
+  activeTrade = { productId, side };
+  focusedProductId = productId;
+  renderProducts();
+  window.requestAnimationFrame(() => {
+    document.querySelector(".trade-ticket .trade-quantity-input")?.focus();
+  });
+}
+
+function updateTradeTicketEstimate(ticket) {
+  const product = productById.get(ticket.dataset.id);
+  const side = ticket.dataset.side;
+  const input = ticket.querySelector(".trade-quantity-input");
+  const estimate = ticket.querySelector("[data-trade-estimate]");
+  const confirm = ticket.querySelector("[data-action='trade-confirm']");
+  if (!product || !input || !estimate || !confirm) return;
+  const maxQuantity = getMaxTradeQuantity(product, side);
+  const requested = Math.floor(Number(input.value) || 0);
+  const safeQuantity = clampTradeQuantity(product, side, requested);
+  confirm.disabled = maxQuantity <= 0 || requested <= 0;
+  estimate.textContent = getTradeEstimateText(product, side, safeQuantity);
+}
+
+function normalizeTradeTicketInput(ticket) {
+  const product = productById.get(ticket.dataset.id);
+  const side = ticket.dataset.side;
+  const input = ticket.querySelector(".trade-quantity-input");
+  if (!product || !input) return 0;
+  const safeQuantity = clampTradeQuantity(product, side, input.value);
+  input.value = String(safeQuantity);
+  updateTradeTicketEstimate(ticket);
+  return safeQuantity;
+}
+
+function setTradeTicketFraction(button) {
+  const ticket = button.closest(".trade-ticket");
+  const product = productById.get(ticket?.dataset.id);
+  const side = ticket?.dataset.side;
+  const input = ticket?.querySelector(".trade-quantity-input");
+  if (!ticket || !product || !input) return;
+  const quantity = getFractionTradeQuantity(product, side, Number(button.dataset.fraction));
+  input.value = String(quantity);
+  updateTradeTicketEstimate(ticket);
+  input.focus();
+}
+
+function submitTradeTicket(ticket) {
+  const product = productById.get(ticket.dataset.id);
+  const side = ticket.dataset.side;
+  if (!product) return;
+  const quantity = normalizeTradeTicketInput(ticket);
+  if (quantity <= 0) {
+    playSound("error");
+    return;
+  }
+  activeTrade = null;
+  if (side === "buy") buyProduct(product.id, quantity);
+  if (side === "sell") sellProduct(product.id, quantity);
 }
 
 function getProductName(product) {
@@ -3845,7 +4452,9 @@ function renderInventory() {
         getProductPrice(a.product) * getPositionQuantity(a.position),
     );
 
-  els.uniqueCount.textContent = `${entries.length} ${state.locale === "en" ? "types" : "类"}`;
+  if (els.uniqueCount) {
+    els.uniqueCount.textContent = `${entries.length} ${state.locale === "en" ? "types" : "类"}`;
+  }
 
   if (!entries.length) {
     els.inventoryList.innerHTML = `
@@ -3960,8 +4569,12 @@ function renderFinance() {
   const ltv = getLtv();
 
   els.balanceValue.textContent = formatCurrency(cash);
+  els.assetBalanceValue.textContent = formatCurrency(holdingsValue);
   els.spentValue.textContent = formatCurrency(netWorth);
   els.remainingPercent.textContent = formatCurrency(pnl, Math.abs(pnl) >= 1_000_000_000);
+  els.pnlMetric.classList.toggle("positive", pnl > 0);
+  els.pnlMetric.classList.toggle("negative", pnl < 0);
+  els.pnlMetric.classList.toggle("neutral", pnl === 0);
   els.spentPercent.textContent = `${(returnRatio * 100).toFixed(2)}%`;
   els.progressFill.style.width = `${Math.min(100, Math.max(0, 50 + returnRatio * 100))}%`;
   els.progressFill.classList.toggle("loss", pnl < 0);
@@ -4033,13 +4646,25 @@ function renderSoundButton() {
 }
 
 function renderResetButton() {
-  els.resetText.textContent = resetArmed ? "再点确认" : "重置";
-  els.resetText.textContent = resetArmed ? t("confirmReset") : t("reset");
-  els.resetButton.classList.toggle("armed", resetArmed);
+  els.resetText.textContent = t("reset");
+}
+
+function renderResetDialog() {
+  if (!els.resetDialog) return;
+  els.resetDialogTitle.textContent = t("resetDialogTitle");
+  els.resetDialogText.textContent = t("resetDialogText");
+  els.resetConfirmButton.textContent = t("resetDialogYes");
+  els.resetCancelButton.textContent = t("resetDialogNo");
 }
 
 function applyLanguage() {
-  document.documentElement.lang = state.locale === "en" ? "en" : "zh-CN";
+  document.documentElement.lang =
+    {
+      zh: "zh-CN",
+      en: "en",
+      ja: "ja",
+      ko: "ko",
+    }[state.locale] || "zh-CN";
   document.title = t("brandTitle");
   document.querySelector(".brand-lockup h1").textContent = t("brandTitle");
   document.querySelector(".brand-lockup p").textContent = t("brandSubtitle");
@@ -4047,9 +4672,13 @@ function applyLanguage() {
   document.querySelector("#marketTitle").textContent = t("market");
   document.querySelector("#financeTitle").textContent = t("treasury");
   document.querySelector("#balanceLabel").textContent = t("cashBalance");
+  document.querySelector("#assetBalanceLabel").textContent = t("assetBalance");
   document.querySelector("#spentLabel").textContent = t("netWorth");
+  document.querySelector("#netWorthFormula").textContent = t("netWorthFormula");
   document.querySelector("#remainingLabel").textContent = t("totalPnl");
   document.querySelector("#progressLabel").textContent = t("returnRate");
+  if (els.exchangeTitle) els.exchangeTitle.textContent = t("exchangeRates");
+  renderExchangeCountdown();
   document.querySelector("#insightTitle").textContent = t("risk");
   document.querySelector("#bankTitle").textContent = t("bank");
   document.querySelector("#leverageLabel").textContent = t("leverage");
@@ -4059,17 +4688,22 @@ function applyLanguage() {
   document.querySelector("#interestButton").textContent = t("settleInterest");
   document.querySelector("#logTitle").textContent = t("logTitle");
   document.querySelector("#clearLogButton").textContent = t("clear");
-  document.querySelector("#languageText").textContent = t("language");
+  if (els.languageSelect) els.languageSelect.value = state.locale;
   if (els.priceRefreshText) els.priceRefreshText.textContent = t("syncPrices");
   renderMarketClock();
   document.querySelector("#chaosButton span:last-child").textContent = t("randomInvest");
+  if (els.passText) els.passText.textContent = t("passContinue");
+  if (els.passButton) {
+    els.passButton.title = t("passContinue");
+    els.passButton.setAttribute("aria-label", t("passContinue"));
+  }
+  renderResetDialog();
   document.querySelector(".sort-control span").textContent = t("sort");
   document.querySelector("#searchInput").placeholder = t("search");
   const options = els.sortSelect.options;
-  options[0].textContent = t("featured");
-  options[1].textContent = t("priceAsc");
-  options[2].textContent = t("priceDesc");
-  options[3].textContent = t("owned");
+  options[0].textContent = t("priceAsc");
+  options[1].textContent = t("priceDesc");
+  options[2].textContent = t("owned");
   const empty = els.emptyInventoryTemplate.content;
   empty.querySelector("strong").textContent = t("emptyTitle");
   empty.querySelector("p").textContent = t("emptyText");
@@ -4084,6 +4718,7 @@ function renderAll() {
   renderProducts();
   renderInventory();
   renderFinance();
+  renderExchangeRates();
   renderLog();
   renderSoundButton();
   renderResetButton();
@@ -4104,6 +4739,10 @@ function buyProduct(productId, quantity = 1, options = {}) {
   if (state.liquidated) {
     addLog(t("bankruptcyTitle"), t("bankruptcyText"));
     renderAll();
+    return false;
+  }
+  if (isSettlementLocked()) {
+    blockSettlementTrading();
     return false;
   }
   const product = productById.get(productId);
@@ -4149,6 +4788,10 @@ function buyMax(productId) {
     renderAll();
     return;
   }
+  if (isSettlementLocked()) {
+    blockSettlementTrading();
+    return;
+  }
   const product = productById.get(productId);
   if (!product) return;
   const price = getProductPrice(product);
@@ -4167,6 +4810,10 @@ function sellProduct(productId, quantityToSell = 1, options = {}) {
   if (state.liquidated) {
     addLog(t("bankruptcyTitle"), t("bankruptcyText"));
     renderAll();
+    return false;
+  }
+  if (isSettlementLocked()) {
+    blockSettlementTrading();
     return false;
   }
   const product = productById.get(productId);
@@ -4244,6 +4891,10 @@ function getUnitLabel(product) {
 }
 
 function randomSpend() {
+  if (isSettlementLocked()) {
+    blockSettlementTrading();
+    return;
+  }
   const investable = getInvestmentProducts().filter((product) => getProductPrice(product) > 0);
   let transactions = 0;
   let total = 0;
@@ -4274,21 +4925,23 @@ function randomSpend() {
   flashMoney();
 }
 
-function resetGame() {
-  if ((getSpent() > 0 || state.log.length) && !resetArmed) {
-    resetArmed = true;
-    window.clearTimeout(resetTimer);
-    resetTimer = window.setTimeout(() => {
-      resetArmed = false;
-      renderResetButton();
-    }, 2400);
-    playSound("refund");
-    renderResetButton();
+function openResetDialog() {
+  renderResetDialog();
+  if (els.resetDialog && typeof els.resetDialog.showModal === "function") {
+    els.resetDialog.showModal();
     return;
   }
+  if (window.confirm(t("resetDialogText"))) {
+    resetGame();
+  }
+}
 
-  window.clearTimeout(resetTimer);
-  resetArmed = false;
+function closeResetDialog() {
+  if (els.resetDialog?.open) els.resetDialog.close();
+}
+
+function resetGame() {
+  closeResetDialog();
   state.inventory = {};
   state.cash = STARTING_BALANCE;
   state.debt = 0;
@@ -4300,7 +4953,7 @@ function resetGame() {
   state.search = "";
   state.selectedCategory = "全部";
   state.selectedSubcategory = ALL_SUBCATEGORY;
-  state.sort = "featured";
+  state.sort = "price-asc";
   playSound("reset");
   renderAll();
 }
@@ -4436,15 +5089,27 @@ async function refreshFxRates() {
       return [currency, quote.price];
     }),
   );
+  let updated = false;
   entries.forEach((entry) => {
     if (entry.status === "fulfilled") {
       const [currency, rate] = entry.value;
-      if (Number.isFinite(rate) && rate > 0) state.fxRates[currency] = rate;
+      if (Number.isFinite(rate) && rate > 0) {
+        state.fxRates[currency] = rate;
+        updated = true;
+      }
     }
   });
   if (Number.isFinite(state.fxRates.GBP) && state.fxRates.GBP > 0) {
     state.fxRates.GBp = state.fxRates.GBP / 100;
   }
+  if (updated) state.lastFxRefresh = new Date().toISOString();
+}
+
+async function refreshFxRatesOnly() {
+  if (!window.fetch) return;
+  await refreshFxRates();
+  renderExchangeRates();
+  saveState();
 }
 
 async function settleInBatches(items, batchSize, mapper) {
@@ -4506,6 +5171,14 @@ function shouldRefreshPrices() {
   if (!state.lastPriceRefresh) return true;
   const previousClose = getPreviousMarketClose();
   const lastRefresh = new Date(state.lastPriceRefresh);
+  if (Number.isNaN(lastRefresh.getTime())) return true;
+  return previousClose && lastRefresh < previousClose;
+}
+
+function shouldRefreshFxRates() {
+  if (!state.lastFxRefresh) return true;
+  const previousClose = getPreviousMarketClose();
+  const lastRefresh = new Date(state.lastFxRefresh);
   if (Number.isNaN(lastRefresh.getTime())) return true;
   return previousClose && lastRefresh < previousClose;
 }
@@ -4588,34 +5261,87 @@ function getMarketCloseForDate(dateParts) {
   return makeUtcFromZonedTime(
     {
       ...dateParts,
-      hour: MARKET_CLOSE_HOUR_NY,
-      minute: MARKET_CLOSE_MINUTE_NY,
+      hour: MARKET_CLOSE_HOUR_HKT,
+      minute: MARKET_CLOSE_MINUTE_HKT,
       second: 0,
     },
-    NEW_YORK_TZ,
+    HONG_KONG_TZ,
   );
 }
 
 function getNextMarketClose(now = new Date()) {
-  const nyToday = getZonedParts(now, NEW_YORK_TZ);
-  for (let offset = 0; offset <= 10; offset += 1) {
-    const dateParts = getCalendarDateOffset(nyToday, offset);
-    if (!isWeekday(dateParts)) continue;
+  const hktToday = getZonedParts(now, HONG_KONG_TZ);
+  for (let offset = 0; offset <= 2; offset += 1) {
+    const dateParts = getCalendarDateOffset(hktToday, offset);
     const close = getMarketCloseForDate(dateParts);
     if (close > now) return close;
   }
-  return getMarketCloseForDate(getCalendarDateOffset(nyToday, 1));
+  return getMarketCloseForDate(getCalendarDateOffset(hktToday, 1));
 }
 
 function getPreviousMarketClose(now = new Date()) {
-  const nyToday = getZonedParts(now, NEW_YORK_TZ);
-  for (let offset = 0; offset >= -10; offset -= 1) {
-    const dateParts = getCalendarDateOffset(nyToday, offset);
-    if (!isWeekday(dateParts)) continue;
+  const hktToday = getZonedParts(now, HONG_KONG_TZ);
+  for (let offset = 0; offset >= -2; offset -= 1) {
+    const dateParts = getCalendarDateOffset(hktToday, offset);
     const close = getMarketCloseForDate(dateParts);
     if (close <= now) return close;
   }
   return null;
+}
+
+function getTradingSessionState(now = new Date()) {
+  const nextClose = getNextMarketClose(now);
+  const previousClose = getPreviousMarketClose(now);
+  const upcomingStart = new Date(nextClose.getTime() - SETTLEMENT_WINDOW_MS);
+  const upcomingEnd = new Date(nextClose.getTime() + SETTLEMENT_WINDOW_MS);
+  const previousStart = previousClose ? new Date(previousClose.getTime() - SETTLEMENT_WINDOW_MS) : null;
+  const previousEnd = previousClose ? new Date(previousClose.getTime() + SETTLEMENT_WINDOW_MS) : null;
+  const inUpcomingWindow = now >= upcomingStart && now <= upcomingEnd;
+  const inPreviousWindow = previousStart && previousEnd && now >= previousStart && now <= previousEnd;
+  const anchorClose = inPreviousWindow ? previousClose : nextClose;
+  const settlementStart = new Date(anchorClose.getTime() - SETTLEMENT_WINDOW_MS);
+  const settlementEnd = new Date(anchorClose.getTime() + SETTLEMENT_WINDOW_MS);
+  const closeBeforeAnchor = getPreviousMarketClose(new Date(anchorClose.getTime() - 1));
+  const closeAfterAnchor = getNextMarketClose(new Date(anchorClose.getTime() + 1));
+  const segmentBeforeStart = closeBeforeAnchor
+    ? new Date(closeBeforeAnchor.getTime() + SETTLEMENT_WINDOW_MS)
+    : new Date(settlementStart.getTime() - 1);
+  const segmentAfterEnd = new Date(closeAfterAnchor.getTime() - SETTLEMENT_WINDOW_MS);
+  const locked = Boolean(inUpcomingWindow || inPreviousWindow);
+  const tradingStart = segmentBeforeStart;
+  const tradingEnd = settlementStart;
+  const tradingProgress =
+    tradingEnd > tradingStart
+      ? Math.min(1, Math.max(0, (now - tradingStart) / (tradingEnd - tradingStart)))
+      : 0;
+  const settlementProgress =
+    settlementEnd > settlementStart
+      ? Math.min(1, Math.max(0, (now - settlementStart) / (settlementEnd - settlementStart)))
+      : 0;
+  return {
+    locked,
+    nextClose,
+    anchorClose,
+    settlementStart,
+    settlementEnd,
+    segments: {
+      before: { start: segmentBeforeStart, end: settlementStart },
+      settlement: { start: settlementStart, end: settlementEnd },
+      after: { start: settlementEnd, end: segmentAfterEnd },
+    },
+    countdownTarget: nextClose,
+    markerPercent: locked ? 42 + settlementProgress * 16 : 4 + tradingProgress * 36,
+  };
+}
+
+function isSettlementLocked() {
+  return getTradingSessionState().locked;
+}
+
+function blockSettlementTrading() {
+  addLog(t("settlementBlocked"), t("settlementTooltip"));
+  playSound("error");
+  renderAll();
 }
 
 function formatRefreshDuration(ms) {
@@ -4626,11 +5352,20 @@ function formatRefreshDuration(ms) {
   const seconds = secondsTotal % 60;
   const clock = [hours, minutes, seconds].map((value) => String(value).padStart(2, "0")).join(":");
   if (!days) return clock;
-  return state.locale === "en" ? `${days}d ${clock}` : `${days}天 ${clock}`;
+  if (state.locale === "en") return `${days}d ${clock}`;
+  if (state.locale === "ja") return `${days}日 ${clock}`;
+  if (state.locale === "ko") return `${days}일 ${clock}`;
+  return `${days}天 ${clock}`;
 }
 
 function formatMarketCloseTime(date) {
-  const locale = state.locale === "en" ? "en-US" : "zh-CN";
+  const locale =
+    {
+      zh: "zh-CN",
+      en: "en-US",
+      ja: "ja-JP",
+      ko: "ko-KR",
+    }[state.locale] || "zh-CN";
   return new Intl.DateTimeFormat(locale, {
     timeZone: HONG_KONG_TZ,
     hourCycle: "h23",
@@ -4642,13 +5377,55 @@ function formatMarketCloseTime(date) {
   }).format(date);
 }
 
+function formatSessionRangeLabel(type, range) {
+  const label =
+    type === "settlement"
+      ? t("sessionRangeSettle")
+      : type === "after"
+        ? t("sessionRangeAfter")
+        : t("sessionRangeTrade");
+  return `${label} · ${formatMarketCloseTime(range.start)} - ${formatMarketCloseTime(range.end)} HKT`;
+}
+
+function renderTradingSessionBar(now = new Date()) {
+  if (!els.sessionBar) return;
+  const session = getTradingSessionState(now);
+  els.sessionBar.classList.toggle("is-locked", session.locked);
+  els.sessionBar.style.setProperty("--session-progress", `${session.markerPercent.toFixed(2)}%`);
+  els.sessionTitle.textContent = t("tradingSession");
+  els.sessionStatus.textContent = session.locked ? t("settlementMode") : t("tradingOpen");
+  els.sessionWarning.hidden = !session.locked;
+  els.sessionHelp.hidden = !session.locked;
+  els.sessionHelp.dataset.tooltip = t("settlementTooltip");
+  els.sessionHelp.setAttribute("aria-label", t("settlementTooltip"));
+  els.sessionCloseTime.textContent = `${t("nextCloseTime")} ${formatMarketCloseTime(session.nextClose)} HKT`;
+  els.sessionCountdown.textContent = session.locked ? t("clearingNow") : formatRefreshDuration(session.countdownTarget - now);
+  els.sessionWindow.textContent = t("settlementWindow");
+  els.sessionBar.querySelectorAll("[data-session-segment]").forEach((segment) => {
+    const type = segment.dataset.sessionSegment;
+    const range = session.segments[type];
+    if (!range) return;
+    const label = formatSessionRangeLabel(type, range);
+    segment.dataset.range = label;
+    segment.setAttribute("aria-label", label);
+  });
+  if (els.chaosButton) els.chaosButton.disabled = state.liquidated || session.locked;
+  if (lastSettlementLocked !== null && lastSettlementLocked !== session.locked) {
+    renderProducts();
+  }
+  lastSettlementLocked = session.locked;
+}
+
 function renderMarketClock() {
   if (!els.marketClock) return;
   const now = new Date();
   const nextClose = getNextMarketClose(now);
+  const session = getTradingSessionState(now);
   els.marketClockLabel.textContent = t("nextRefresh");
-  els.marketClockCountdown.textContent = formatRefreshDuration(nextClose - now);
+  els.marketClockCountdown.textContent = session.locked ? t("clearingNow") : formatRefreshDuration(nextClose - now);
   els.marketClockTime.textContent = `${t("marketCloseAnchor")} · ${formatMarketCloseTime(nextClose)} HKT`;
+  renderExchangeCountdown(now, nextClose);
+  renderTradingSessionBar(now);
 }
 
 function flashMoney() {
@@ -4738,10 +5515,28 @@ els.productGrid.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-action]");
   if (!button) return;
   const { action, id } = button.dataset;
-  if (action === "buy") buyProduct(id);
+  if (action === "buy") openTradeTicket(id, "buy");
   if (action === "max") buyMax(id);
-  if (action === "sell") sellProduct(id);
+  if (action === "sell") openTradeTicket(id, "sell");
   if (action === "sell-all") sellAllProduct(id);
+  if (action === "trade-fraction") setTradeTicketFraction(button);
+  if (action === "trade-confirm") submitTradeTicket(button.closest(".trade-ticket"));
+  if (action === "trade-cancel") {
+    activeTrade = null;
+    renderProducts();
+  }
+});
+
+els.productGrid.addEventListener("input", (event) => {
+  const input = event.target.closest(".trade-quantity-input");
+  if (!input) return;
+  updateTradeTicketEstimate(input.closest(".trade-ticket"));
+});
+
+els.productGrid.addEventListener("change", (event) => {
+  const input = event.target.closest(".trade-quantity-input");
+  if (!input) return;
+  normalizeTradeTicketInput(input.closest(".trade-ticket"));
 });
 
 els.inventoryList.addEventListener("click", (event) => {
@@ -4749,6 +5544,15 @@ els.inventoryList.addEventListener("click", (event) => {
   if (!button) return;
   focusProductInMarket(button.dataset.id);
 });
+
+document.addEventListener("click", (event) => {
+  const target = event.target?.closest ? event.target : event.target?.parentElement;
+  const button = target?.closest?.("button[data-action='focus-activity']");
+  if (!button) return;
+  event.preventDefault();
+  playSound("refund");
+  focusProductInMarket(button.dataset.id);
+}, true);
 
 els.searchInput.addEventListener("input", (event) => {
   state.search = event.target.value;
@@ -4769,8 +5573,8 @@ els.soundButton.addEventListener("click", () => {
   if (state.sound) playSound("buy");
 });
 
-els.languageButton.addEventListener("click", () => {
-  state.locale = state.locale === "zh" ? "en" : "zh";
+els.languageSelect.addEventListener("change", (event) => {
+  state.locale = ["zh", "en", "ja", "ko"].includes(event.target.value) ? event.target.value : "zh";
   renderAll();
 });
 
@@ -4797,7 +5601,12 @@ els.borrowButton.addEventListener("click", borrowMoney);
 els.repayButton.addEventListener("click", repayMoney);
 els.interestButton.addEventListener("click", settleOneDayInterest);
 
-els.resetButton.addEventListener("click", resetGame);
+els.resetButton.addEventListener("click", openResetDialog);
+els.resetConfirmButton?.addEventListener("click", resetGame);
+els.resetCancelButton?.addEventListener("click", closeResetDialog);
+els.resetDialog?.addEventListener("click", (event) => {
+  if (event.target === els.resetDialog) closeResetDialog();
+});
 els.chaosButton.addEventListener("click", randomSpend);
 els.clearLogButton.addEventListener("click", clearLog);
 
@@ -4805,10 +5614,14 @@ loadState();
 renderAll();
 if (shouldRefreshPrices()) {
   refreshPrices();
+} else if (shouldRefreshFxRates()) {
+  refreshFxRatesOnly().catch(() => {});
 }
 window.setInterval(renderMarketClock, 1000);
 window.setInterval(() => {
   if (shouldRefreshPrices()) {
     refreshPrices();
+  } else if (shouldRefreshFxRates()) {
+    refreshFxRatesOnly().catch(() => {});
   }
 }, PRICE_REFRESH_CHECK_INTERVAL_MS);
