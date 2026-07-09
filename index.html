@@ -4,17 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>让马斯克倾家荡产</title>
-    <link rel="stylesheet" href="./styles.css" />
+    <link rel="stylesheet" href="./styles.css?v=20260708-reset-lam-dialog" />
   </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
         <div class="brand-lockup">
           <div class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 64 64" role="img">
-              <rect x="8" y="8" width="48" height="48" rx="8"></rect>
-              <path d="M20 42L31 18l13 24M25 34h14"></path>
-            </svg>
+            <img src="./assets/musk-money-logo.png" alt="" width="52" height="52" decoding="async" />
           </div>
           <div>
             <h1>让马斯克倾家荡产</h1>
@@ -23,10 +20,19 @@
         </div>
 
         <div class="topbar-actions" aria-label="游戏操作">
-          <button class="icon-button" id="languageButton" type="button" title="Switch language">
-            <span aria-hidden="true">文/A</span>
-            <span id="languageText">中文</span>
+          <button class="icon-button danger" id="resetButton" type="button" title="重置游戏">
+            <span aria-hidden="true">↺</span>
+            <span id="resetText">重置</span>
           </button>
+          <label class="icon-button language-select" for="languageSelect" title="Switch language">
+            <span aria-hidden="true">文/A</span>
+            <select id="languageSelect" aria-label="语言">
+              <option value="zh">中文</option>
+              <option value="en">English</option>
+              <option value="ja">日本語</option>
+              <option value="ko">한국어</option>
+            </select>
+          </label>
           <button class="icon-button" id="chaosButton" type="button" title="随机投资">
             <span aria-hidden="true">🎲</span>
             <span>随机投资</span>
@@ -35,22 +41,45 @@
             <span id="soundIcon" aria-hidden="true">🔊</span>
             <span id="soundText">音效开</span>
           </button>
-          <button class="icon-button danger" id="resetButton" type="button" title="重置游戏">
-            <span aria-hidden="true">↺</span>
-            <span id="resetText">重置</span>
+          <button class="icon-button pass-button" id="passButton" type="button" title="使用 INJ Pass 继续">
+            <span id="passText">使用 INJ Pass 继续</span>
           </button>
           <div class="market-clock" id="marketClock" aria-live="polite">
             <span id="marketClockLabel">下次资产刷新</span>
             <strong id="marketClockCountdown">--:--:--</strong>
-            <span id="marketClockTime">美股收盘 · 东八区</span>
+            <span id="marketClockTime">HKT 17:30 收盘</span>
           </div>
         </div>
       </header>
 
       <section class="fx-ticker" id="fxTicker" aria-live="polite">
-        <span class="fx-ticker-label" id="fxTickerLabel">外币汇率</span>
-        <div class="fx-ticker-window" aria-label="非美元资产汇率">
+        <span class="fx-ticker-label" id="fxTickerLabel">全服动态</span>
+        <div class="fx-ticker-window" aria-label="全服玩家交易动态">
           <div class="fx-ticker-track" id="fxTickerTrack"></div>
+        </div>
+      </section>
+
+      <section class="session-bar" id="sessionBar" aria-live="polite">
+        <div class="session-bar-main">
+          <div class="session-title-row">
+            <div class="session-title-copy">
+              <span class="session-pill" id="sessionStatus">交易开放</span>
+              <strong id="sessionTitle">交易时段</strong>
+              <span class="session-warning" id="sessionWarning" hidden>!</span>
+              <span class="session-help" id="sessionHelp" tabindex="0" data-tooltip="每日 HKT 17:00-18:00 为清算时间，后台处理数据，期间暂停全部交易。">?</span>
+            </div>
+            <div class="session-meta">
+              <span id="sessionCloseTime">下次收盘 --</span>
+              <strong id="sessionCountdown">--:--:--</strong>
+              <span id="sessionWindow">当日17:00-18:00 HKT 为清算时间暂停买卖</span>
+            </div>
+          </div>
+          <div class="session-timeline" aria-label="交易时间段">
+            <span class="session-segment trade" data-session-segment="before" tabindex="0"></span>
+            <span class="session-segment settle" data-session-segment="settlement" tabindex="0"></span>
+            <span class="session-segment trade" data-session-segment="after" tabindex="0"></span>
+            <i id="sessionMarker"></i>
+          </div>
         </div>
       </section>
 
@@ -61,20 +90,26 @@
               <p class="eyebrow">Portfolio</p>
               <h2 id="inventoryTitle">投资组合</h2>
             </div>
-            <span class="pill" id="uniqueCount">0 类</span>
           </div>
 
           <div class="money-stack">
             <div class="metric primary">
-              <span id="spentLabel">账户净值</span>
+              <span class="net-worth-label">
+                <b id="spentLabel">账户净值</b>
+                <em id="netWorthFormula">= 现金余额 + 资产余额</em>
+              </span>
               <strong id="spentValue">$50,000,000,000</strong>
             </div>
-            <div class="metric-grid">
-              <div class="metric">
+            <div class="metric-grid metric-led-list">
+              <div class="metric metric-led">
                 <span id="balanceLabel">现金余额</span>
                 <strong id="balanceValue">$50,000,000,000</strong>
               </div>
-              <div class="metric">
+              <div class="metric metric-led">
+                <span id="assetBalanceLabel">资产余额</span>
+                <strong id="assetBalanceValue">$0.00</strong>
+              </div>
+              <div class="metric metric-led pnl-metric" id="pnlMetric">
                 <span id="remainingLabel">总盈亏</span>
                 <strong id="remainingPercent">$0</strong>
               </div>
@@ -89,6 +124,14 @@
             <div class="progress-track">
               <div id="progressFill" class="progress-fill"></div>
             </div>
+          </div>
+
+          <div class="exchange-panel" aria-labelledby="exchangeTitle">
+            <div class="exchange-heading">
+              <strong id="exchangeTitle">汇率</strong>
+              <span id="exchangeNote">HKT 17:30 更新</span>
+            </div>
+            <div class="exchange-list" id="exchangeRateList"></div>
           </div>
 
           <div class="status-card">
@@ -122,7 +165,6 @@
             <label class="sort-control" for="sortSelect">
               <span>排序</span>
               <select id="sortSelect">
-                <option value="featured">精心排列</option>
                 <option value="price-asc">价格从低到高</option>
                 <option value="price-desc">价格从高到低</option>
                 <option value="owned">已购买优先</option>
@@ -192,6 +234,20 @@
       </main>
     </div>
 
+    <dialog class="reset-dialog" id="resetDialog" aria-labelledby="resetDialogTitle" aria-describedby="resetDialogText">
+      <div class="reset-dialog-card">
+        <div class="reset-dialog-mark" aria-hidden="true">↺</div>
+        <div class="reset-dialog-copy">
+          <h2 id="resetDialogTitle">确认重置账户</h2>
+          <p id="resetDialogText">重置账户会扣除你在 INJ Pass 中的 1 个 LAM，是否继续？</p>
+        </div>
+        <div class="reset-dialog-actions">
+          <button class="reset-dialog-button secondary" id="resetCancelButton" type="button">否</button>
+          <button class="reset-dialog-button danger" id="resetConfirmButton" type="button">是</button>
+        </div>
+      </div>
+    </dialog>
+
     <template id="emptyInventoryTemplate">
       <div class="empty-state">
         <div class="empty-icon" aria-hidden="true">⌁</div>
@@ -200,6 +256,6 @@
       </div>
     </template>
 
-    <script src="./script.js"></script>
+    <script src="./script.js?v=20260708-reset-lam-dialog"></script>
   </body>
 </html>
